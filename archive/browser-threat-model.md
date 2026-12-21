@@ -1,5 +1,10 @@
 # Threat model
 
+> [!WARNING]
+> This threat model describes a superseded browser-based architecture and is retained for historical reference.
+>
+> See [ADR-0001](../decisions/0001-native-clients.md) for the architectural decision.
+
 **Last updated:** 2026-12-19
 
 This document describes ienakatta’s security design, trust boundaries, and limitations. It is published for independent security review.
