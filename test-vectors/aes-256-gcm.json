@@ -1,0 +1,8 @@
+{
+  "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  "nonce": "AAAAAAAAAAAAAAAA",
+  "aad": "",
+  "plaintext": "",
+  "expectedCiphertext": "",
+  "expectedTag": "Uw+K+8dFNrmpY7TxxMtziw=="
+}

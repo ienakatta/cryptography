@@ -1,0 +1,38 @@
+{
+  "valid": [
+    {
+      "key": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "code": "0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000"
+    },
+    {
+      "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+      "code": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RFG",
+      "aliases": [
+        "000G40R40M30E209185GR38E1W8124GK2GAHC5RR34D1P70X3RFG",
+        "000g-40r4-0m30-e209-185g-r38e-1w81-24gk-2gah-c5rr-34d1-p70x-3rfg",
+        "OOOG-4OR4-OM3O-E2O9-I85G-R38E-IW8I-24GK-2GAH-C5RR-34DI-P7OX-3RFG",
+        "ooog-4or4-om3o-e2o9-i85g-r38e-iw8i-24gk-2gah-c5rr-34di-p7ox-3rfg",
+        "ooog-4or4-om3o-e2o9-l85g-r38e-lw8l-24gk-2gah-c5rr-34dl-p7ox-3rfg",
+        "000G \t\r\n40R4 \t\r\n0M30 \t\r\nE209 \t\r\n185G \t\r\nR38E \t\r\n1W81 \t\r\n24GK \t\r\n2GAH \t\r\nC5RR \t\r\n34D1 \t\r\nP70X \t\r\n3RFG",
+        "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RFG----------------------------------------------------------------"
+      ]
+    },
+    {
+      "key": "//////////////////////////////////////////8=",
+      "code": "ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZZ-ZZZG"
+    }
+  ],
+  "invalid": {
+    "empty": "",
+    "missingSymbol": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RF",
+    "extraSymbol": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RFG0",
+    "nonzeroPadding": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RF1",
+    "excludedLetter": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RFU",
+    "accentedLetter": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RF\u00e9",
+    "fullWidthZero": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RF\uff10",
+    "underscore": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RF_0",
+    "nonbreakingSpace": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RF\u00a00",
+    "over128Bytes": "000G-40R4-0M30-E209-185G-R38E-1W81-24GK-2GAH-C5RR-34D1-P70X-3RFG-----------------------------------------------------------------",
+    "separatorsOnly": "---"
+  }
+}

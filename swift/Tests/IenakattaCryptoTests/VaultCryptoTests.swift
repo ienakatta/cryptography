@@ -1,0 +1,146 @@
+import CryptoKit
+import Foundation
+import IenakattaCrypto
+import Testing
+
+struct VaultCryptoTests {
+    @Test func hkdfMatchesRFC5869Case1() throws {
+        struct Vector: Decodable {
+            let inputKeyMaterial: Data
+            let salt: Data
+            let info: Data
+            let outputByteCount: Int
+            let expectedKey: Data
+        }
+
+        let vector = try loadTestVector(Vector.self, from: "hkdf-sha256")
+        let derived = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: vector.inputKeyMaterial),
+            salt: vector.salt, info: vector.info, outputByteCount: vector.outputByteCount)
+        #expect(derived == SymmetricKey(data: vector.expectedKey))
+    }
+
+    @Test func aes256MatchesGCMCase13() throws {
+        struct Vector: Decodable {
+            let key: Data
+            let nonce: Data
+            let aad: Data
+            let plaintext: Data
+            let expectedCiphertext: Data
+            let expectedTag: Data
+        }
+
+        let vector = try loadTestVector(Vector.self, from: "aes-256-gcm")
+        let box = try AES.GCM.seal(
+            vector.plaintext, using: SymmetricKey(data: vector.key),
+            nonce: AES.GCM.Nonce(data: vector.nonce), authenticating: vector.aad)
+        #expect(box.ciphertext == vector.expectedCiphertext)
+        #expect(box.tag == vector.expectedTag)
+    }
+
+    @Test func wrapsGeneratedKey() throws {
+        let key = try VaultCrypto.generateKey()
+        let wrappingKey = try VaultCrypto.generateKey()
+        #expect(key.bitCount == 256)
+        #expect(key != wrappingKey)
+        let aad = VaultHeader.deviceAAD(vaultID: UUID(), slotID: UUID())
+        let envelope = try VaultCrypto.wrap(key, using: wrappingKey, authenticating: aad)
+        #expect(envelope.count == 60)
+        #expect(try VaultCrypto.unwrap(envelope, using: wrappingKey, authenticating: aad) == key)
+        #expect(throws: CryptoKitError.self) {
+            try VaultCrypto.unwrap(envelope, using: key, authenticating: aad)
+        }
+        #expect(throws: CryptoKitError.self) {
+            try VaultCrypto.unwrap(envelope, using: wrappingKey, authenticating: Data())
+        }
+    }
+
+    @Test(arguments: ["", "First snow.", "雪の日 🌨️\nCafe\u{301} — مرحبا"])
+    func roundTripsDiaryText(_ text: String) throws {
+        let key = try VaultCrypto.generateKey()
+        let aad = Data("entry".utf8)
+        let record = try VaultCrypto.seal(text, using: key, authenticating: aad)
+        let opened = try VaultCrypto.open(String.self, from: record, using: key, authenticating: aad)
+        #expect(opened.utf8.elementsEqual(text.utf8))
+    }
+
+    @Test func roundTripsNestedValues() throws {
+        struct Diary: Codable, Equatable {
+            let entries: [String: [String]]
+            let attachment: Data
+        }
+        let diary = Diary(entries: ["Monday": ["morning", "evening"]], attachment: Data(0...255))
+        let key = try VaultCrypto.generateKey()
+        let aad = Data("diary".utf8)
+        let record = try VaultCrypto.seal(diary, using: key, authenticating: aad)
+        #expect(try VaultCrypto.open(Diary.self, from: record, using: key, authenticating: aad) == diary)
+    }
+
+    @Test func preservesCodingErrors() throws {
+        let key = try VaultCrypto.generateKey()
+        let aad = Data("test".utf8)
+        #expect(throws: EncodingError.self) {
+            try VaultCrypto.seal(Double.nan, using: key, authenticating: aad)
+        }
+        let record = try VaultCrypto.seal(0, using: key, authenticating: aad)
+        #expect(record.count == 61)
+        #expect(try VaultCrypto.open(Int.self, from: record, using: key, authenticating: aad) == 0)
+        #expect(throws: DecodingError.self) {
+            try VaultCrypto.open(String.self, from: record, using: key, authenticating: aad)
+        }
+    }
+
+    @Test func rejectsWrongKeySizes() throws {
+        let key = try VaultCrypto.generateKey()
+        let short = SymmetricKey(size: .bits128)
+        let aad = Data()
+        #expect(throws: VaultError.invalidKeySize) {
+            try VaultCrypto.wrap(short, using: key, authenticating: aad)
+        }
+        #expect(throws: VaultError.invalidKeySize) {
+            try VaultCrypto.wrap(key, using: short, authenticating: aad)
+        }
+        #expect(throws: VaultError.invalidKeySize) {
+            try VaultCrypto.unwrap(Data(count: 60), using: short, authenticating: aad)
+        }
+        #expect(throws: VaultError.invalidKeySize) {
+            try VaultCrypto.seal("test", using: short, authenticating: aad)
+        }
+        #expect(throws: VaultError.invalidKeySize) {
+            try VaultCrypto.open(String.self, from: Data(count: 61), using: short, authenticating: aad)
+        }
+    }
+
+    @Test func rejectsMalformedLengths() throws {
+        let key = try VaultCrypto.generateKey()
+        for size in [0, 59, 61] {
+            #expect(throws: VaultError.invalidWrappedKey) {
+                try VaultCrypto.unwrap(Data(count: size), using: key, authenticating: Data())
+            }
+        }
+        for size in [0, 31, 59, 60] {
+            #expect(throws: VaultError.invalidRecord) {
+                try VaultCrypto.open(Int.self, from: Data(count: size), using: key, authenticating: Data())
+            }
+        }
+    }
+
+    @Test func independentSealsAndAuthenticatedContext() throws {
+        let key = try VaultCrypto.generateKey()
+        let aad = Data("entry/1".utf8)
+        let one = try VaultCrypto.seal("test", using: key, authenticating: aad)
+        let two = try VaultCrypto.seal("test", using: key, authenticating: aad)
+        #expect(one.prefix(32) != two.prefix(32))
+        #expect(one[32..<44] != two[32..<44])
+        for offset in [0, 32, 44, one.count - 1] {
+            var modified = one
+            modified[offset] ^= 1
+            #expect(throws: CryptoKitError.self) {
+                try VaultCrypto.open(String.self, from: modified, using: key, authenticating: aad)
+            }
+        }
+        #expect(throws: CryptoKitError.self) {
+            try VaultCrypto.open(String.self, from: one, using: key, authenticating: Data("entry/2".utf8))
+        }
+    }
+}

@@ -1,2 +1,9 @@
 # macOS
 .DS_Store
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Local IDE settings
+.idea/

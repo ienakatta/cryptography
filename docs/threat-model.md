@@ -1,8 +1,8 @@
 # Threat model
 
-Draft · Last updated 2026-12-21
+Draft · Last updated 2026-12-27
 
-This document describes the proposed security design, trust boundaries, and limitations of ienakatta’s native applications. It is published for independent security review.
+This document describes the proposed security design, trust boundaries, and limitations of ienakatta’s native applications.
 
 ## System and trust boundaries
 
@@ -41,12 +41,14 @@ flowchart LR
 ## Security design
 
 - Private diary entries are encrypted and decrypted exclusively on the user's device.
-- A device-specific key stored in Apple Keychain protects the vault key.
-- Vault recovery and enrollment of additional devices are pending design decisions.
-- Each encryption operation derives a one-use entry key from the vault key using HKDF-SHA-256 and a fresh random salt.
+- The client independently generates 256-bit vault, device, and recovery keys using cryptographically secure randomness.
+- The device key and recovery key each wrap the vault key separately. Biometrics or device credentials authorize access to the device key in platform secure storage.
+- The user-held recovery code encodes the recovery key and restores access to an intact local vault. Replacing the code rotates all three keys and re-encrypts every entry. Additional device enrollment is still under design.
+- For each entry or manifest, the client derives a one-time key from the vault key using HKDF-SHA-256 and a fresh random salt.
 - AES-256-GCM provides confidentiality and integrity. Authenticated metadata includes the vault identifier, entry identifier, revision, and protocol version.
-- During synchronization, the client verifies the authenticated manifest against its last trusted checkpoint.
-- If verification fails, the client preserves local entries and pending edits and leaves the trusted checkpoint unchanged.
+- The client verifies the authenticated manifest against its last trusted checkpoint stored securely on the device.
+- If the checkpoint is missing, recovery requires the recovery code and explicit user consent to trust the local copy.
+- If verification fails, the client preserves stored entries and leaves the trusted checkpoint unchanged. Pending edits held only in memory may be lost if the app terminates.
 
 ## Residual risks
 

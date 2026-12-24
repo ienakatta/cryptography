@@ -1,7 +1,19 @@
 # Cryptography
 
-`archive/browser-threat-model.md` documents the superseded design for encrypting diary entries in the browser and synchronizing them through the backend.
+IenakattaCrypto is a Swift package for encrypting and recovering ienakatta diaries. It uses Apple’s CryptoKit and Security frameworks.
 
-`decisions/0001-native-clients.md` records the decision to use signed native applications for private diary access.
+## Usage
 
-See `SECURITY.md` to report a vulnerability privately.
+Add the package to your Xcode project, link `IenakattaCrypto` to your app target, and import the module.
+
+```swift
+import IenakattaCrypto
+```
+
+## Testing
+
+Run `swift test` from the repository root to verify the [test vectors](test-vectors/).
+
+## Documentation
+
+The [threat model](docs/threat-model.md) describes the trust boundaries and limitations of ienakatta’s native apps.
