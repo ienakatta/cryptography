@@ -6,10 +6,10 @@ import Testing
 struct VaultHeaderTests {
     private struct Fields: Encodable {
         var version = 1
-        let vault = UUID()
+        var vault = UUID()
         var generation: UInt64 = 1
         var previous = Data(count: 32)
-        let slot = UUID()
+        var slot = UUID()
         var device = Data(repeating: 1, count: 60)
         var recovery = Data(repeating: 2, count: 60)
         var manifest: Data? = Data(count: 61)
@@ -103,17 +103,65 @@ struct VaultHeaderTests {
         }
     }
 
-    @Test func decodingDoesNotAuthenticateTheEnvelopes() throws {
-        var fields = Fields()
+    @Test(arguments: ["version", "vault", "generation", "previous", "slot", "device", "recovery", "manifest"])
+    func rejectsMissingOrMistypedFields(_ field: String) throws {
+        let data = try JSONEncoder().encode(Fields())
+        var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        object.removeValue(forKey: field)
+        let missing = try JSONSerialization.data(withJSONObject: object)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(VaultHeader.self, from: missing)
+        }
+        object[field] = ["unexpected"]
+        let mistyped = try JSONSerialization.data(withJSONObject: object)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(VaultHeader.self, from: mistyped)
+        }
+    }
+
+    enum MetadataField: CaseIterable {
+        case vault, generation, previous, slot, device, recovery
+    }
+
+    @Test(arguments: MetadataField.allCases)
+    func manifestAuthenticatesEachField(_ field: MetadataField) throws {
+        var fields = Fields(generation: 2, previous: Data(0..<32))
         let key = try VaultCrypto.generateKey()
-        let aad = try fields.metadata().manifestAAD
-        fields.manifest = try VaultCrypto.seal("manifest", using: key, authenticating: aad)
-        fields.device[0] ^= 1
+        let context = try fields.metadata().manifestAAD
+        fields.manifest = try VaultCrypto.seal("manifest", using: key, authenticating: context)
+        switch field {
+        case .vault: fields.vault = UUID()
+        case .generation: fields.generation += 1
+        case .previous: fields.previous[0] ^= 1
+        case .slot: fields.slot = UUID()
+        case .device: fields.device[0] ^= 1
+        case .recovery: fields.recovery[0] ^= 1
+        }
+
         let decoded = try fields.decodeHeader()
-        #expect(throws: CryptoKitError.self) {
+        expectAuthenticationFailure() {
             try VaultCrypto.open(
                 String.self, from: decoded.sealedManifest, using: key,
                 authenticating: decoded.metadata.manifestAAD)
+        }
+    }
+
+    @Test func recordContextsCannotBeInterchanged() throws {
+        let metadata = try Fields().metadata()
+        let key = try VaultCrypto.generateKey()
+        let contexts = [
+            metadata.manifestAAD,
+            metadata.entryAAD(entryID: UUID(), revision: 1),
+            try VaultHeader.pendingAAD(headerDigest: Data(0..<32)),
+            try VaultHeader.pendingAAD(headerDigest: Data(1...32)),
+        ]
+        for (index, original) in contexts.enumerated() {
+            let record = try VaultCrypto.seal("test", using: key, authenticating: original)
+            for (otherIndex, other) in contexts.enumerated() where index != otherIndex {
+                expectAuthenticationFailure("Context \(index) opened as \(otherIndex)") {
+                    try VaultCrypto.open(String.self, from: record, using: key, authenticating: other)
+                }
+            }
         }
     }
 }

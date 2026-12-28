@@ -19,6 +19,8 @@ struct VaultCryptoTests {
         }
     }
 
+    /// RFC 5869 Appendix A.1 defines the expected bytes. Check discrepancies
+    /// against the RFC before correcting a transcription error.
     @Test func hkdfMatchesRFC5869Case1() throws {
         struct Vector: Decodable {
             let inputKeyMaterial: Data
@@ -35,6 +37,8 @@ struct VaultCryptoTests {
         #expect(derived == SymmetricKey(data: vector.expectedKey))
     }
 
+    /// McGrew and Viega's GCM test case 13 defines the ciphertext and tag.
+    /// Never regenerate the expected values from the implementation under test.
     @Test func aes256MatchesGCMCase13() throws {
         struct Vector: Decodable {
             let key: Data
@@ -58,15 +62,66 @@ struct VaultCryptoTests {
         let wrappingKey = try VaultCrypto.generateKey()
         #expect(key.bitCount == 256)
         #expect(key != wrappingKey)
-        let aad = VaultHeader.deviceAAD(vaultID: UUID(), slotID: UUID())
+        let aad = VaultHeader.deviceAAD(vaultID: vaultID, slotID: UUID())
         let envelope = try VaultCrypto.wrap(key, using: wrappingKey, authenticating: aad)
         #expect(envelope.count == 60)
         #expect(try VaultCrypto.unwrap(envelope, using: wrappingKey, authenticating: aad) == key)
         #expect(throws: CryptoKitError.self) {
             try VaultCrypto.unwrap(envelope, using: key, authenticating: aad)
         }
-        #expect(throws: CryptoKitError.self) {
-            try VaultCrypto.unwrap(envelope, using: wrappingKey, authenticating: VaultHeader.recoveryAAD(vaultID: UUID()))
+    }
+
+    @Test func rejectsModifiedEnvelope() throws {
+        let key = try VaultCrypto.generateKey()
+        let wrappingKey = try VaultCrypto.generateKey()
+        let context = VaultHeader.recoveryAAD(vaultID: vaultID)
+        let envelope = try VaultCrypto.wrap(key, using: wrappingKey, authenticating: context)
+        for index in envelope.indices {
+            var modified = envelope
+            modified[index] ^= 1
+            expectAuthenticationFailure("Byte \(index)") {
+                try VaultCrypto.unwrap(modified, using: wrappingKey, authenticating: context)
+            }
+        }
+    }
+
+    @Test func deviceEnvelopeRequiresOriginalVaultSlotAndPurpose() throws {
+        let key = try VaultCrypto.generateKey()
+        let wrappingKey = try VaultCrypto.generateKey()
+        let slotID = UUID()
+        let device = VaultHeader.deviceAAD(vaultID: vaultID, slotID: slotID)
+        let envelope = try VaultCrypto.wrap(key, using: wrappingKey, authenticating: device)
+        for context in [
+            VaultHeader.deviceAAD(vaultID: UUID(), slotID: slotID),
+            VaultHeader.deviceAAD(vaultID: vaultID, slotID: UUID()),
+            VaultHeader.recoveryAAD(vaultID: vaultID),
+        ] {
+            expectAuthenticationFailure() {
+                try VaultCrypto.unwrap(envelope, using: wrappingKey, authenticating: context)
+            }
+        }
+    }
+
+    @Test func rejectsWrongVaultKey() throws {
+        let key = try VaultCrypto.generateKey()
+        let other = try VaultCrypto.generateKey()
+        let record = try VaultCrypto.seal("test", using: key, authenticating: entryContext)
+        expectAuthenticationFailure() {
+            try VaultCrypto.open(String.self, from: record, using: other, authenticating: entryContext)
+        }
+    }
+
+    @Test func rejectsTruncatedAndExtendedRecords() throws {
+        let key = try VaultCrypto.generateKey()
+        let record = try VaultCrypto.seal("test", using: key, authenticating: entryContext)
+        // Shorter prefixes fail the format check covered by rejectsMalformedLengths.
+        for length in 61..<record.count {
+            expectAuthenticationFailure("Length \(length)") {
+                try VaultCrypto.open(String.self, from: record.prefix(length), using: key, authenticating: entryContext)
+            }
+        }
+        expectAuthenticationFailure() {
+            try VaultCrypto.open(String.self, from: record + Data([0]), using: key, authenticating: entryContext)
         }
     }
 
@@ -154,9 +209,19 @@ struct VaultCryptoTests {
                 try VaultCrypto.open(String.self, from: modified, using: key, authenticating: aad)
             }
         }
-        #expect(throws: CryptoKitError.self) {
-            let changed = VaultHeader.entryAAD(vaultID: vaultID, entryID: entryID, revision: 2)
-            _ = try VaultCrypto.open(String.self, from: one, using: key, authenticating: changed)
+    }
+
+    @Test func entryRequiresOriginalVaultIDEntryIDAndRevision() throws {
+        let key = try VaultCrypto.generateKey()
+        let record = try VaultCrypto.seal("test", using: key, authenticating: entryContext)
+        for context in [
+            VaultHeader.entryAAD(vaultID: UUID(), entryID: entryID, revision: 1),
+            VaultHeader.entryAAD(vaultID: vaultID, entryID: UUID(), revision: 1),
+            VaultHeader.entryAAD(vaultID: vaultID, entryID: entryID, revision: 2),
+        ] {
+            expectAuthenticationFailure() {
+                try VaultCrypto.open(String.self, from: record, using: key, authenticating: context)
+            }
         }
     }
 }
