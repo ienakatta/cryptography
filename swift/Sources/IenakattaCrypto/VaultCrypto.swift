@@ -16,50 +16,50 @@ public enum VaultCrypto {
     }
 
     public static func wrap(
-        _ vaultKey: SymmetricKey, using wrappingKey: SymmetricKey, authenticating aad: Data
+        _ vaultKey: SymmetricKey, using wrappingKey: SymmetricKey, authenticating context: KeyContext
     ) throws -> Data {
         try validateKey(vaultKey)
         try validateKey(wrappingKey)
         return try vaultKey.withUnsafeBytes { bytes in
-            try sealBytes(bytes, using: wrappingKey, authenticating: aad)
+            try sealBytes(bytes, using: wrappingKey, authenticating: context.bytes)
         }
     }
 
     public static func unwrap(
-        _ wrappedKey: Data, using wrappingKey: SymmetricKey, authenticating aad: Data
+        _ wrappedKey: Data, using wrappingKey: SymmetricKey, authenticating context: KeyContext
     ) throws -> SymmetricKey {
         try validateKey(wrappingKey)
         guard wrappedKey.count == VaultFormatV1.wrappedKeyByteCount else {
             throw VaultError.invalidWrappedKey
         }
         let box = try AES.GCM.SealedBox(combined: wrappedKey)
-        var bytes = try AES.GCM.open(box, using: wrappingKey, authenticating: aad)
+        var bytes = try AES.GCM.open(box, using: wrappingKey, authenticating: context.bytes)
         defer { bytes.resetBytes(in: bytes.indices) }
         return SymmetricKey(data: bytes)
     }
 
     /// Returns a 32-byte salt followed by the combined AES-GCM box for the JSON payload.
     public static func seal<Value: Encodable>(
-        _ value: Value, using vaultKey: SymmetricKey, authenticating aad: Data
+        _ value: Value, using vaultKey: SymmetricKey, authenticating context: RecordContext
     ) throws -> Data {
         try validateKey(vaultKey)
         var salt = Data(count: VaultFormatV1.saltByteCount)
         try fillRandomBytes(&salt)
-        let recordKey = deriveRecordKey(from: vaultKey, salt: salt, authenticating: aad)
+        let recordKey = deriveRecordKey(from: vaultKey, salt: salt, authenticating: context.bytes)
         var plaintext = try JSONEncoder().encode(value)
         defer { plaintext.resetBytes(in: plaintext.indices) }
-        return try salt + sealBytes(plaintext, using: recordKey, authenticating: aad)
+        return try salt + sealBytes(plaintext, using: recordKey, authenticating: context.bytes)
     }
 
     public static func open<Value: Decodable>(
-        _ type: Value.Type, from record: Data, using vaultKey: SymmetricKey, authenticating aad: Data
+        _ type: Value.Type, from record: Data, using vaultKey: SymmetricKey, authenticating context: RecordContext
     ) throws -> Value {
         try validateKey(vaultKey)
         guard record.count >= VaultFormatV1.minimumRecordByteCount else { throw VaultError.invalidRecord }
         let salt = record.prefix(VaultFormatV1.saltByteCount)
-        let recordKey = deriveRecordKey(from: vaultKey, salt: salt, authenticating: aad)
+        let recordKey = deriveRecordKey(from: vaultKey, salt: salt, authenticating: context.bytes)
         let box = try AES.GCM.SealedBox(combined: record.dropFirst(VaultFormatV1.saltByteCount))
-        var plaintext = try AES.GCM.open(box, using: recordKey, authenticating: aad)
+        var plaintext = try AES.GCM.open(box, using: recordKey, authenticating: context.bytes)
         defer { plaintext.resetBytes(in: plaintext.indices) }
         return try JSONDecoder().decode(type, from: plaintext)
     }

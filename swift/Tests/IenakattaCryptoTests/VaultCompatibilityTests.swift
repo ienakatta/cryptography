@@ -101,10 +101,10 @@ struct VaultCompatibilityTests {
             previousHeaderDigest: vector.previousHeaderDigest, slotID: vector.slotID,
             deviceWrappedKey: vector.deviceWrappedKey, recoveryWrappedKey: vector.recoveryWrappedKey)
         let expected = vector.expected
-        #expect(VaultHeader.deviceAAD(vaultID: vector.vaultID, slotID: vector.slotID) == expected.device)
-        #expect(VaultHeader.recoveryAAD(vaultID: vector.vaultID) == expected.recovery)
-        #expect(VaultHeader.pendingAAD(headerDigest: vector.previousHeaderDigest) == expected.pending)
-        #expect(metadata.manifestAAD == expected.manifest)
-        #expect(metadata.entryAAD(entryID: vector.entryID, revision: vector.revision) == expected.entry)
+        #expect(VaultHeader.deviceAAD(vaultID: vector.vaultID, slotID: vector.slotID).bytes == expected.device)
+        #expect(VaultHeader.recoveryAAD(vaultID: vector.vaultID).bytes == expected.recovery)
+        #expect(try VaultHeader.pendingAAD(headerDigest: vector.previousHeaderDigest).bytes == expected.pending)
+        #expect(metadata.manifestAAD.bytes == expected.manifest)
+        #expect(metadata.entryAAD(entryID: vector.entryID, revision: vector.revision).bytes == expected.entry)
     }
 }
