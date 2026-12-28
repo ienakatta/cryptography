@@ -19,8 +19,7 @@ struct VaultCryptoTests {
         }
     }
 
-    /// RFC 5869 Appendix A.1 defines the expected bytes. Check discrepancies
-    /// against the RFC before correcting a transcription error.
+    // Use the expected key from RFC 5869, Appendix A.1. Never regenerate it with CryptoKit.
     @Test func hkdfMatchesRFC5869Case1() throws {
         struct Vector: Decodable {
             let inputKeyMaterial: Data
@@ -37,8 +36,8 @@ struct VaultCryptoTests {
         #expect(derived == SymmetricKey(data: vector.expectedKey))
     }
 
-    /// McGrew and Viega's GCM test case 13 defines the ciphertext and tag.
-    /// Never regenerate the expected values from the implementation under test.
+    // Keep the ciphertext and tag from GCM test case 13 by McGrew and Viega.
+    // Never derive the expected values from the code under test.
     @Test func aes256MatchesGCMCase13() throws {
         struct Vector: Decodable {
             let key: Data

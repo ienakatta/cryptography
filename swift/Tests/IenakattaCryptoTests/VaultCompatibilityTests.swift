@@ -36,8 +36,8 @@ struct VaultCompatibilityTests {
         let expected: Expected
     }
 
-    /// Preserve the original v1 header, recovery code and entry. Regenerating them
-    /// could hide a change that prevents users from recovering existing diaries.
+    // Never regenerate this fixture. It verifies that the original recovery
+    // code still opens a diary written by the v1 app.
     @Test func opensOriginalAppleVaultV1() throws {
         let vector = try loadTestVector(VaultVector.self, from: "vault-v1")
         let headerBytes = vector.header
@@ -61,8 +61,8 @@ struct VaultCompatibilityTests {
         #expect(original == rewritten)
     }
 
-    /// Keep this second v1 header and its device key fixed. They must continue
-    /// to unlock the same diary as the original recovery code.
+    // Keep the v1 device key and header fixed. They must unlock the same
+    // diary as the recovery code in vault-v1.json.
     @Test func opensVersionOneWithDeviceKey() throws {
         struct DeviceVector: Decodable {
             let deviceKey: Data
@@ -100,8 +100,8 @@ struct VaultCompatibilityTests {
         #expect(entry.text == expected.text)
     }
 
-    /// V1 authenticates these exact bytes. Any incompatible encoding needs
-    /// a new format version and separate vectors. Keep the v1 assertions.
+    // Keep these bytes exact. Changing the encoding breaks authentication
+    // for existing diaries. Add a separate vector for any new format.
     @Test func associatedDataMatchesVersionOne() throws {
         struct AssociatedDataVector: Decodable {
             struct Expected: Decodable {

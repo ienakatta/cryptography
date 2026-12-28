@@ -14,8 +14,8 @@ struct RecoveryCodeTests {
         let invalid: [String: String]
     }
 
-    /// Preserve the v1 spellings and key mappings so previously issued codes
-    /// keep working. Add new examples without replacing the original cases.
+    // Never replace the original v1 cases. Previously issued recovery codes
+    // and their accepted spellings must still decode to the same keys.
     @Test func knownKeyAndAcceptedSpellings() throws {
         let examples = try loadTestVector(Vectors.self, from: "recovery-code-v1").valid
         try #require(!examples.isEmpty)

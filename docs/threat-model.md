@@ -10,7 +10,7 @@ Private diary entries are accessible offline. The native application, its distri
 
 ```mermaid
 flowchart LR
-    subgraph Device["User device — Native app"]
+    subgraph Device["Native app on the user’s device"]
         Editor["Diary editor"]
         Unlock["Vault unlock<br/>Apple Keychain"]
         Crypto["Encrypt · Decrypt<br/><b>AES-256-GCM</b>"]
